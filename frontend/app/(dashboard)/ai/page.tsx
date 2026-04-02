@@ -92,6 +92,12 @@ export default function AIPage() {
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const scrollContainerRef = useRef<HTMLDivElement>(null)
 
+  const [validationData, setValidationData] = useState<any>(null)
+  const [isValidating, setIsValidating] = useState(false)
+
+  const [showValidation, setShowValidation] = useState(false)
+  const [validationReport, setValidationReport] = useState<string | null>(null)
+
   useEffect(() => {
     // Scroll to bottom when messages change
     if (messagesEndRef.current && scrollContainerRef.current) {
@@ -107,6 +113,39 @@ export default function AIPage() {
       })
     }
   }, [messages])
+
+
+  const handleValidate = async (type: string, data: any) => {
+    try {
+      setIsValidating(true)
+      setShowValidation(true)          // 🔥 OPEN MODAL
+      setValidationReport(null)        // reset
+
+      const res = await fetch("http://localhost:5000/api/predict", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          type,
+          data,
+          collectedInfo,
+          sessionId
+        }),
+      })
+
+      const result = await res.json()
+
+      setValidationData(result)
+      setValidationReport(result.report)
+      console.log("Report", result.report)
+
+    } catch (err) {
+      console.error("Validation error:", err)
+    } finally {
+      setIsValidating(false)
+    }
+  }
 
   const handleSend = async (prompt?: string) => {
     const messageText = prompt || input
@@ -196,6 +235,7 @@ export default function AIPage() {
                 description: "A new campaign image has been created on the canvas.",
               })
             }
+
             if (action.type === 'marketingPlan' && action.data?.plan) {
               setMarketingPlan(action.data.plan)
               setShowPlan(true)
@@ -204,6 +244,9 @@ export default function AIPage() {
                 description: "Your comprehensive marketing plan is ready.",
               })
             }
+
+
+
             if (action.type === 'contentCalendar' && action.data?.calendar) {
               setCalendarData(action.data.calendar)
               setShowCalendar(true)
@@ -212,6 +255,7 @@ export default function AIPage() {
                 description: "Your content calendar is ready for review.",
               })
             }
+
             if (action.type === 'analytics' && action.data) {
               setAnalyticsData(action.data)
               setShowAnalytics(true)
@@ -222,7 +266,7 @@ export default function AIPage() {
         // Update thoughts
         setCurrentThoughts(data.thoughts || [])
 
-        // Generate a default reply if empty
+        // Fa default reply if empty
         const replyContent = data.reply && data.reply.trim() !== ''
           ? data.reply
           : "I'm processing your request. Let me create something for you in the Canvas Studio! 🎨";
@@ -293,7 +337,7 @@ export default function AIPage() {
   const PhaseIcon = phaseInfo[phase].icon
 
   return (
-    <div className="p-4 md:p-6 h-[calc(100vh-3.5rem)] flex flex-col overflow-hidden">
+    <div className="p-4 md:p-6 h-[calc(100vh-3.5rem)] flex flex-col ">
       {/* Header */}
       <div className="mb-4 flex-shrink-0">
         <div className="flex items-center justify-between">
@@ -327,29 +371,29 @@ export default function AIPage() {
             {Object.entries(phaseInfo)
               .filter(([key]) => key !== 'ready')
               .map(([key, info]) => {
-              const isActive = key === phase
-              const isPast = phaseInfo[phase].progress > info.progress
-              const Icon = info.icon
-              return (
-                <div
-                  key={key}
-                  className={`flex flex-col items-center gap-1 ${
-                    isActive ? 'opacity-100' : isPast ? 'opacity-60' : 'opacity-30'
-                  }`}
-                >
-                  <Icon className={`h-4 w-4 ${isActive ? info.color : ''}`} />
-                  <span className="text-[10px] hidden md:block">{info.label}</span>
-                </div>
-              )
-            })}
+                const isActive = key === phase
+                const isPast = phaseInfo[phase].progress > info.progress
+                const Icon = info.icon
+                return (
+                  <div
+                    key={key}
+                    className={`flex flex-col items-center gap-1 ${isActive ? 'opacity-100' : isPast ? 'opacity-60' : 'opacity-30'
+                      }`}
+                  >
+                    <Icon className={`h-4 w-4 ${isActive ? info.color : ''}`} />
+                    <span className="text-[10px] hidden md:block">{info.label}</span>
+                  </div>
+                )
+              })}
           </div>
         </CardContent>
       </Card>
 
-      <div className="flex-1 grid gap-4 lg:grid-cols-4 min-h-0 overflow-hidden">
-        {/* Chat Area */}
+      {/* <div className="flex-1 grid gap-4 lg:grid-cols-4 min-h-0 overflow-hidden">
         <div className="lg:col-span-3 flex flex-col min-h-0 overflow-hidden">
-          <Card className="flex-1 flex flex-col bg-card border-border overflow-hidden">
+        
+          <Card className="flex-1 flex flex-col bg-card border-black overflow-hidden">
+            
             <CardHeader className="pb-3 shrink-0 border-b">
               <div className="flex items-center justify-between">
                 <CardTitle className="text-base">Campaign Builder Chat</CardTitle>
@@ -366,8 +410,8 @@ export default function AIPage() {
                 )}
               </div>
             </CardHeader>
+
             <CardContent className="flex-1 flex flex-col min-h-0 p-0 overflow-hidden">
-              {/* Thoughts Popup */}
               {showThoughts && currentThoughts.length > 0 && (
                 <div className="bg-yellow-50 dark:bg-yellow-900/20 border-b border-yellow-200 dark:border-yellow-800 p-3 flex-shrink-0">
                   <div className="flex items-start gap-2">
@@ -415,7 +459,6 @@ export default function AIPage() {
                             timestamp={message.timestamp}
                             onSendToCreate={message.role === "assistant" ? () => handleSendToCreate() : undefined}
                           />
-                          {/* Action buttons for assistant messages */}
                           {message.role === 'assistant' && message.actions && message.actions.length > 0 && (
                             <div className="flex flex-wrap gap-1 mt-2 ml-11">
                               {message.actions.some(a => a.type === 'canvas') && (
@@ -461,7 +504,6 @@ export default function AIPage() {
                 </ScrollArea>
               </div>
 
-              {/* Input Area */}
               <div className="p-4 border-t border-border shrink-0 mt-auto">
                 <div className="flex gap-2">
                   <Textarea
@@ -485,9 +527,7 @@ export default function AIPage() {
           </Card>
         </div>
 
-        {/* Sidebar */}
         <div className="space-y-4 overflow-auto">
-          {/* Collected Info Card */}
           <Card>
             <CardHeader className="py-3">
               <CardTitle className="text-sm flex items-center gap-2">
@@ -539,7 +579,6 @@ export default function AIPage() {
             </CardContent>
           </Card>
 
-          {/* Generated Assets */}
           <Card>
             <CardHeader className="py-3">
               <CardTitle className="text-sm">Generated Assets</CardTitle>
@@ -593,6 +632,128 @@ export default function AIPage() {
           </Card>
 
           <AICapabilities />
+        </div>
+      </div> */}
+
+
+      <div className="h-screen flex flex-col">
+        <div className="h-full grid gap-4 lg:grid-cols-4 overflow-hidden">
+          {/* Chat Area */}
+          <div className="lg:col-span-3 flex flex-col h-full overflow-hidden">
+            <Card className="h-full flex flex-col bg-card border-black overflow-hidden">
+              <CardHeader className="pb-3 shrink-0 border-b">
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-base">Campaign Builder Chat</CardTitle>
+                  {currentThoughts.length > 0 && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setShowThoughts(!showThoughts)}
+                      className="gap-1"
+                    >
+                      <Lightbulb className="h-4 w-4 text-yellow-500" />
+                      <span className="text-xs">Thoughts</span>
+                    </Button>
+                  )}
+                </div>
+              </CardHeader>
+
+              <CardContent className="flex-1 flex flex-col min-h-0 p-0 overflow-hidden">
+                {/* Thoughts Popup */}
+                {showThoughts && currentThoughts.length > 0 && (
+                  <div className="bg-yellow-50 dark:bg-yellow-900/20 border-b border-yellow-200 dark:border-yellow-800 p-3 flex-shrink-0">
+                    <div className="flex items-start gap-2">
+                      <Brain className="h-4 w-4 text-yellow-600 mt-0.5 flex-shrink-0" />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-medium text-yellow-800 dark:text-yellow-200 mb-1">Agent Thinking...</p>
+                        <div className="space-y-1">
+                          {currentThoughts.map((thought, i) => (
+                            <p key={i} className="text-xs text-yellow-700 dark:text-yellow-300 truncate">{thought}</p>
+                          ))}
+                        </div>
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-5 w-5 flex-shrink-0"
+                        onClick={() => setShowThoughts(false)}
+                      >
+                        <X className="h-3 w-3" />
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Chat Messages */}
+                <div className="flex-1 overflow-hidden" ref={scrollContainerRef}>
+                  <ScrollArea className="h-full pr-4 p-4">
+                    {messages.length === 0 ? (
+                      <div className="space-y-6 py-8">
+                        <div className="text-center">
+                          <Sparkles className="h-12 w-12 text-primary mx-auto mb-4" />
+                          <h3 className="text-lg font-medium">Ready to Build Your Campaign</h3>
+                          <p className="text-sm text-muted-foreground mt-1">
+                            I'll help you create a complete marketing campaign with strategy, visuals, and a content calendar.
+                          </p>
+                        </div>
+                        <SuggestionChips onSelect={handleSuggestionSelect} />
+                      </div>
+                    ) : (
+                      <div className="space-y-4 pb-4">
+                        {messages.map((message) => (
+                          <div key={message.id}>
+                            <ChatMessage
+                              role={message.role}
+                              content={message.content}
+                              timestamp={message.timestamp}
+                              onSendToCreate={message.role === "assistant" ? () => handleSendToCreate() : undefined}
+                            />
+                          </div>
+                        ))}
+
+                        {isGenerating && <ChatMessage role="assistant" content="" isGenerating />}
+                        <div ref={messagesEndRef} />
+
+                      </div>
+                    )}
+                  </ScrollArea>
+                </div>
+
+                {/* Input Area */}
+                <div className="p-4 border-t border-border shrink-0">
+                  <div className="flex gap-2">
+                    <Textarea
+                      value={input}
+                      onChange={(e) => setInput(e.target.value)}
+                      placeholder="Tell me about your brand and campaign goals..."
+                      className="min-h-[50px] max-h-[100px] resize-none bg-secondary/50"
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && !e.shiftKey) {
+                          e.preventDefault();
+                          handleSend();
+                        }
+                      }}
+                    />
+                    <Button onClick={() => handleSend()} disabled={isGenerating || !input.trim()} className="shrink-0">
+                      {isGenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                    </Button>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Sidebar */}
+          <div className="h-full overflow-auto space-y-4">
+            <Card>
+              <CardHeader className="py-3">
+                <CardTitle className="text-sm">Campaign Brief</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-muted-foreground text-xs">Start chatting to build your campaign brief.</p>
+              </CardContent>
+            </Card>
+          </div>
         </div>
       </div>
 
@@ -668,22 +829,68 @@ export default function AIPage() {
           </DialogHeader>
           <div className="flex-1 overflow-auto">
             {marketingPlan ? (
-              <MarketingPlanViewer
-                plan={marketingPlan}
-                brandName={collectedInfo.brandName}
-                campaignName={collectedInfo.campaignGoal ? `${collectedInfo.campaignGoal} Campaign` : undefined}
-                collectedInfo={collectedInfo}
-                onSave={() => {
-                  toast({
-                    title: "Plan Saved",
-                    description: "Marketing plan has been saved successfully.",
-                  })
-                }}
-              />
+              <>
+                <MarketingPlanViewer
+                  plan={marketingPlan}
+                  brandName={collectedInfo.brandName}
+                  campaignName={collectedInfo.campaignGoal ? `${collectedInfo.campaignGoal} Campaign` : undefined}
+                  collectedInfo={collectedInfo}
+                  onSave={() => {
+                    toast({
+                      title: "Plan Saved",
+                      description: "Marketing plan has been saved successfully.",
+                    })
+                  }}
+                />
+                <div className="mt-4 flex gap-2">
+                  <Button
+                    onClick={() => handleValidate("marketingPlan", { plan: marketingPlan })}
+                    disabled={isValidating}
+                  >
+                    {isValidating ? "Validating..." : "Validate Campaign 🚀"}
+                  </Button>
+                </div>
+              </>
             ) : (
               <p className="text-center text-muted-foreground py-8">No marketing plan created yet</p>
             )}
           </div>
+        </DialogContent>
+      </Dialog>
+
+
+      {/* Marketing Plan Validation Report Dialog */}
+      <Dialog open={showValidation} onOpenChange={setShowValidation}>
+        <DialogContent className="max-w-4xl w-[95vw] h-[80vh] flex flex-col overflow-hidden">
+
+          <DialogHeader className="flex-shrink-0">
+            <DialogTitle className="flex items-center gap-2">
+              📊 Campaign Intelligence Report
+            </DialogTitle>
+          </DialogHeader>
+
+          {/* 🔥 LOADER */}
+          {isValidating && (
+            <div className="w-full h-1 bg-muted overflow-hidden rounded-full mb-2">
+              <div className="h-full bg-green-500 animate-[loading_1.5s_infinite]" />
+            </div>
+          )}
+
+          {/* 🔥 CONTENT */}
+          <div className="flex-1 overflow-auto px-2">
+            {validationReport ? (
+              <div className="prose prose-sm max-w-none whitespace-pre-line">
+                {validationReport}
+              </div>
+            ) : (
+              !isValidating && (
+                <p className="text-center text-muted-foreground py-10">
+                  No report generated yet
+                </p>
+              )
+            )}
+          </div>
+
         </DialogContent>
       </Dialog>
 

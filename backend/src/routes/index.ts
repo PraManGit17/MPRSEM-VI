@@ -16,6 +16,8 @@ import marketingPlanController from "../controllers/marketingPlanController";
 import antiCampaignController from "../controllers/antiCampaignController";
 import adDataController from "../controllers/adDataController";
 
+import predictionController from "../controllers/predictionController";
+
 const upload = multer({
     storage: multer.memoryStorage(),
     limits: {
@@ -92,6 +94,8 @@ router.post("/strategist/chat", chatController.chat);
 router.post("/nestgpt/chat", nestgptController.chat);
 router.get("/nestgpt/session/:sessionId", nestgptController.getSession);
 router.delete("/nestgpt/session/:sessionId", nestgptController.resetSession);
+
+router.post("/predict", predictionController.predict);
 
 // Legacy: Twilio webhook endpoints for voice calls (TwiML-based)
 router.post("/webhook/voice", conversationController.handleIncomingCall);
